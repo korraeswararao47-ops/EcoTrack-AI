@@ -1,6 +1,9 @@
+
 require('dotenv').config();
+
 const express = require('express');
 const cors = require('cors');
+
 const connectDB = require('./config/db');
 const seedDatabase = require('./utils/seed');
 
@@ -35,7 +38,7 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Mount API routes
+// API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/forests', forestRoutes);
@@ -53,42 +56,64 @@ app.use('/api/reports', reportRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/ai', aiRoutes);
 
-// 404 handler for unknown API routes
-app.use('/api/*', (req, res) => {
-  res.status(404).json({ message: `Route ${req.originalUrl} not found` });
+// 404 handler
+app.use((req, res) => {
+  res.status(404).json({
+    message: `Route ${req.originalUrl} not found`
+  });
 });
 
 // Global error handler
 app.use((err, req, res, next) => {
   console.error(err);
+
   if (err.name === 'ValidationError') {
-    const messages = Object.values(err.errors).map((e) => e.message);
+    const messages = Object.values(err.errors).map(e => e.message);
     return res.status(400).json({ message: messages.join(', ') });
   }
+
   if (err.code === 11000) {
     const field = Object.keys(err.keyPattern || {})[0] || 'field';
-    return res.status(409).json({ message: `Duplicate value for ${field}` });
+    return res.status(409).json({
+      message: `Duplicate value for ${field}`
+    });
   }
+
   if (err.name === 'CastError') {
-    return res.status(400).json({ message: 'Invalid record identifier format' });
+    return res.status(400).json({
+      message: 'Invalid record identifier format'
+    });
   }
+
   if (err.name === 'MulterError') {
-    return res.status(400).json({ message: `File upload error: ${err.message}` });
+    return res.status(400).json({
+      message: `File upload error: ${err.message}`
+    });
   }
-  if (err.message && err.message.includes('Only PDF and image files')) {
+
+  if (err.message?.includes('Only PDF and image files')) {
     return res.status(400).json({ message: err.message });
   }
-  res.status(err.statusCode || 500).json({ message: err.message || 'Internal server error' });
+
+  res.status(err.statusCode || 500).json({
+    message: err.message || 'Internal server error'
+  });
 });
 
 const PORT = process.env.PORT || 5000;
 
 async function startServer() {
-  await connectDB();
-  await seedDatabase(false);
-  app.listen(PORT, () => {
-    console.log(`EcoTrack AI server running on http://localhost:${PORT}`);
-  });
+  try {
+    await connectDB();
+    await seedDatabase(false);
+
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`EcoTrack AI server running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error('Server startup failed:', error);
+    process.exit(1);
+  }
 }
 
 if (require.main === module) {
